@@ -6,7 +6,7 @@ Input timestamps are nonnegative integer Unix seconds in UTC. IDs use 1–128 AS
 
 ## Events
 
-The required fields are `project`, `source`, `epoch`, `seq`, `event_id`, `task`, `revision`, `kind`, `at`, and `payload`. The first, second, third, fifth, and sixth fields are IDs. The sequence position and revision are positive integers. The only optional field, `caused_by`, is an activation ID that makes the event resolve to `SUPPRESS`. Within one source and epoch, both the event ID and sequence position identify a receipt. Exact replay is a no-op.
+The required fields are `project`, `source`, `epoch`, `seq`, `event_id`, `task`, `revision`, `kind`, `at`, and `payload`. `project`, `source`, `epoch`, `event_id`, and `task` are IDs. The sequence position and revision are positive integers. The only optional field, `caused_by`, is an activation ID that makes the event resolve to `SUPPRESS`. Within one source and epoch, both the event ID and sequence position identify a receipt. Exact replay is a no-op.
 
 The examples use one stream and show all four exact payloads. Ingest each object individually or use the Python batch method.
 
@@ -55,13 +55,13 @@ All fields in the default policy are required.
 }
 ```
 
-`version` is a positive integer. `delay` and `max_age` are nonnegative seconds. The expiration boundary includes `due + max_age`. `threshold_pct` is a nonnegative integer percentage and `budget` is a nonnegative count of lifetime request tickets. The daily window uses local minutes in an IANA time zone, with an inclusive start (0–1439) and exclusive end (0–1440). The bounds must differ and may wrap midnight. `allowed` and `requires_gpu` are booleans.
+`version` is a positive integer. `delay` and `max_age` are nonnegative seconds. An otherwise eligible event stays eligible through `due + max_age`. `threshold_pct` is a nonnegative integer percentage and `budget` is a nonnegative count of lifetime request tickets. The daily window uses local minutes in an IANA time zone, with an inclusive start (0–1439) and exclusive end (0–1440). The bounds must differ and may wrap midnight. `allowed` and `requires_gpu` are booleans.
 
 ## Intent decisions and results
 
 An intent key binds `project`, `source`, `task`, `revision`, and `kind`. Replays and policy changes preserve the key. `tick()` and `simulate()` return decision objects with `key`, `decision`, `reason`, `due`, `next_at`, and `action`. The timestamps use UTC seconds, and `next_at` can be null. Decisions can also contain `started` (observed UTC seconds) and `overdue` (nonnegative seconds after the deadline).
 
-The ledger intent adds `event`, `fingerprint`, `state`, `ticket`, `view`, `since`, `retries`, `superseded`, `at`, `policy`, `control`, and `budget_used`. A ticket is a positive integer or null. `since` and `at` are timestamps, and `since` may be null. `explain(key)` also returns `history`, `current_policy`, and `current_control`. A scheduled intent can record `checked_at`; verified target entry can record `started_at` and a true `started` marker.
+The ledger intent adds `event`, `fingerprint`, `state`, `ticket`, `view`, `since`, `retries`, `superseded`, `at`, `policy`, `control`, and `budget_used`. A ticket is a positive integer or null. `since` and `at` are timestamps, and `since` may be null. `explain(key)` also returns `history`, `current_policy`, and `current_control`. A scheduled intent can record `checked_at`. Verified target entry can record `started_at` and a true `started` marker.
 
 | Decision | Local state |
 | --- | --- |
