@@ -119,3 +119,37 @@ Both adapters default to `review_threshold=None`. In this example, a winning
 The cutoff applies only to `REVIEW`, and the host chooses it for its own use case.
 `ABSTAIN` always yields an abstention. Neither adapter changes the underlying
 `DEFER` decision or initiates a review.
+
+### Retaining scores for later calibration
+
+The normalized advice alone cannot reconstruct a different review cutoff.
+For example, a winning `REVIEW` scored 0.69 and a winning `ABSTAIN` scored
+0.69 both abstain at a cutoff of 0.70. At 0.65 only the former would suggest
+review. A winning `IGNORE` is independent of that cutoff.
+
+A host that chooses to retain these data can supply `on_prediction` to either
+adapter. The callback receives a fresh dictionary after the choice and its
+entire probability distribution pass validation, including for ties and
+abstentions. It contains `schema_version`, `request_id`, `evaluator_version`,
+`choice` (the provider's selected option before normalization), `probabilities`
+(a copy), and `review_threshold` (or `None`). The ordinary advisory reply is
+unchanged.
+
+```python
+predictions = []  # Replace with host-controlled storage if retention is needed.
+provider = SystemOneProvider(
+    fake_post, criteria=criteria, evaluator_version="demo-1", review_threshold=0.70,
+    on_prediction=predictions.append,
+)
+result = consult(decision, notice, provider)
+assert predictions[-1]["request_id"] == result["request_id"]
+```
+
+Retention is off by default. The adapter does not write data to disk or log
+the prediction. The host owns any retention, access, and linkage to the
+evaluation outcome and policy, as well as freshness and authority checks
+before using advice. Keep the callback synchronous and bounded. If it raises
+an exception, `consult` follows the normal provider-failure behavior.
+Recalibration can evaluate alternative cutoffs in shadow mode using retained
+choices and probabilities. Actual changes to priority, deadline, and review
+eligibility remain subject to the host's current policy and engine gates.

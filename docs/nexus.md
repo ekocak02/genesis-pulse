@@ -9,6 +9,20 @@ PYTHONPATH=.:../genesis-nexus python3 -B examples/review.py
 PYTHONPATH=.:../genesis-nexus python3 -B -m unittest discover -s tests -p test_nexus.py
 ```
 
+For the required integration gate, use a clean NEXUS checkout at
+`5e526c488ecb1002ebab515d27c76f98ae01bc1c` and `uv` 0.12.19:
+
+```sh
+python3 -B tests/check_nexus.py ../genesis-nexus
+```
+
+The gate builds both wheels offline, prints their SHA-256 digests and source
+commits, and installs them into a temporary isolated environment. Every named
+adapter test must pass without skips, followed by a successful review demo.
+CI runs the same gate with the triggering PULSE commit and pinned NEXUS commit
+on Python 3.12 and 3.14. The regular standalone test and package checks remain
+available without NEXUS.
+
 The example uses temporary files, a synthetic clock and two registered local
 identities. It records a real assignment, application entry, source decision
 and closure. No remote worker, unattended scheduler or delivery is involved.

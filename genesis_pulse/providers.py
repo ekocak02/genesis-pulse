@@ -10,13 +10,16 @@ def _probability(value):
 
 
 class _ChoiceProvider:
-    def __init__(self, evaluator_version, review_threshold):
+    def __init__(self, evaluator_version, review_threshold, on_prediction):
         if not _valid_id(evaluator_version):
             raise ValueError("invalid evaluator version")
         if review_threshold is not None and not _probability(review_threshold):
             raise ValueError("review_threshold must be between zero and one")
+        if on_prediction is not None and not callable(on_prediction):
+            raise TypeError("on_prediction must be callable")
         self._version = evaluator_version
         self._threshold = review_threshold
+        self._on_prediction = on_prediction
 
     def _reply(self, request, item, field):
         if type(item) is not dict:
@@ -32,18 +35,29 @@ class _ChoiceProvider:
         score = probs[option]
         if score < max(probs.values()):
             raise ValueError("choice is below the highest probability")
+        choice = option
         tied = any(p == score for name, p in probs.items() if name != option)
         if tied or option == "ABSTAIN" or (
             option == "REVIEW" and self._threshold is not None and score < self._threshold
         ):
             option = None
-        return {
+        reply = {
             "schema_version": request.schema_version,
             "request_id": request.request_id,
             "evaluator_version": self._version,
             "option": option,
             "score": score,
         }
+        if self._on_prediction is not None:
+            self._on_prediction({
+                "schema_version": request.schema_version,
+                "request_id": request.request_id,
+                "evaluator_version": self._version,
+                "choice": choice,
+                "probabilities": probs.copy(),
+                "review_threshold": self._threshold,
+            })
+        return reply
 
 
 class SystemOneProvider(_ChoiceProvider):
@@ -53,8 +67,8 @@ class SystemOneProvider(_ChoiceProvider):
     Supply one nonempty criterion per request option, including ABSTAIN if used.
     """
 
-    def __init__(self, post, *, criteria, evaluator_version, review_threshold=None):
-        super().__init__(evaluator_version, review_threshold)
+    def __init__(self, post, *, criteria, evaluator_version, review_threshold=None, on_prediction=None):
+        super().__init__(evaluator_version, review_threshold, on_prediction)
         if not callable(post):
             raise TypeError("post must be callable")
         if type(criteria) is not dict or not criteria or not all(
@@ -84,8 +98,8 @@ class SystemOneProvider(_ChoiceProvider):
 class JevProvider(_ChoiceProvider):
     """Adapt a host-owned Jev model's bound decide method."""
 
-    def __init__(self, decide, *, evaluator_version, review_threshold=None):
-        super().__init__(evaluator_version, review_threshold)
+    def __init__(self, decide, *, evaluator_version, review_threshold=None, on_prediction=None):
+        super().__init__(evaluator_version, review_threshold, on_prediction)
         if not callable(decide):
             raise TypeError("decide must be callable")
         self._decide = decide
