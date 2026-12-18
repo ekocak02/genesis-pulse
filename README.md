@@ -56,7 +56,7 @@ Supply `--db PATH --project ID --mode active|shadow` before each command. A ledg
 
 For each JSON argument, use `-` to pass one object on standard input. `--views` maps each event key to its verified source snapshot. The host attests the source epoch, contiguous sequence position, complete-through time, and snapshot time. For an active evaluation, a view's `as_of` must match the tick's clock. A trusted host can coordinate view collection and use the same explicit clock through the Python API. Missing or stale coverage cannot produce a review request. For a one-time `scheduled` event, supply its UTC time in `payload.due`. It can be checked without a source view.
 
-See the [core contract](docs/contracts.md) for exact input fields and decision examples, and the [engine reference](docs/engine.md) for ledger behavior and host obligations. A host can opt into the [Nexus adapter](docs/nexus.md) for task handoff or use the [advisory interface](docs/advice.md) for decisions that require interpretation.
+See the [core contract](docs/contracts.md) for exact input fields and decision examples, and the [engine reference](docs/engine.md) for ledger behavior and host obligations. A host can opt into the [Nexus adapter](docs/nexus.md) for task handoff. For decisions that require interpretation, the [advisory interface](docs/advice.md) accepts a custom callable or an [optional SystemOne or Jev adapter](docs/advice.md#systemone-and-jev). Pulse requires no model or provider SDK.
 
 ## Local verification
 

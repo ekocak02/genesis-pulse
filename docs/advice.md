@@ -67,3 +67,55 @@ Advice makes no engine or target calls and writes no records. The host owns
 provider selection, execution limits, and a freshness check before displaying
 or otherwise using a result. A provider can report its deadline by raising
 `TimeoutError`. The interface creates no worker or timer.
+
+## SystemOne and Jev
+
+Both adapters use a callable supplied by the host. This offline example reuses
+`decision` and `context` from above to ask whether a buyer should review the notice.
+
+```python
+from genesis_pulse.providers import SystemOneProvider
+
+criteria = {
+    "REVIEW": "The change may affect an open quote.",
+    "IGNORE": "The change has no bearing on open quotes.",
+    "ABSTAIN": "The notice gives too little information to tell.",
+}
+notice = dict(context, question="Should a buyer review this notice?", options=list(criteria))
+
+
+def fake_post(body):
+    assert body["state"]["notice"] == notice["summary"]
+    assert body["questions"]["impact"]["criteria"] == criteria
+    probabilities = {"REVIEW": 0.70, "IGNORE": 0.20, "ABSTAIN": 0.10}
+    return {"answers": {"impact": {"choice": "REVIEW", "probabilities": probabilities}}}
+
+
+provider = SystemOneProvider(
+    fake_post, criteria=criteria, evaluator_version="demo-1", review_threshold=0.70
+)
+result = consult(decision, notice, provider)
+assert result["status"] == "suggested" and result["option"] == "REVIEW"
+```
+
+For a [Jev (TypeSafe AI) compatible SystemOne endpoint](https://lmstudio.ai/docs/developer/jev-compat/systemone),
+the host supplies `post(body)` to send `POST /v1/systemone` and return a decoded
+dictionary. The host adds `model` if the server requires it. The adapter puts
+the summary in `state.notice` and the choice question in `questions.impact`.
+The criteria keys must match the options.
+
+If the host already has a Jev model, use
+`JevProvider(model.decide, evaluator_version="demo-1", review_threshold=0.70)`
+from `genesis_pulse.providers`. It calls
+`decide(summary, question, options=list(options), qtype="choice")` and expects
+`answer` and `probabilities` in the returned dictionary.
+
+Both adapters require a probability for each option and a total near 1. The
+selected option must have the highest probability. Tied winners yield
+`abstained`. A losing choice or invalid distribution yields `fallback`.
+
+Both adapters default to `review_threshold=None`. In this example, a winning
+`REVIEW` needs a score of at least 0.70. Below that score the adapter abstains.
+The cutoff applies only to `REVIEW`, and the host chooses it for its own use case.
+`ABSTAIN` always yields an abstention. Neither adapter changes the underlying
+`DEFER` decision or initiates a review.
